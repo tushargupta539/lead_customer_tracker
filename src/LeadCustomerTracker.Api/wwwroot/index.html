@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mini CRM — Lead &amp; Customer Tracker</title>
+    <link rel="stylesheet" href="css/styles.css" />
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"
+            integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
+            crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-badge">CRM</div>
+                <div>
+                    <h1>Mini CRM</h1>
+                    <p>Lead &amp; Connector Hub</p>
+                </div>
+            </div>
+
+            <nav class="nav-menu" role="navigation">
+                <button class="nav-item active" data-tab="dashboard">Dashboard</button>
+                <button class="nav-item" data-tab="leads">Leads</button>
+                <button class="nav-item" data-tab="customers">Customers</button>
+                <button class="nav-item" data-tab="deals">Deals Pipeline</button>
+                <button class="nav-item" data-tab="activities">Activities</button>
+                <button class="nav-item" data-tab="connectors">Connectors &amp; Sync</button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <a href="/swagger" target="_blank" rel="noopener noreferrer" class="swagger-link">Open Swagger API Docs &rarr;</a>
+                <small>ASP.NET Core 8 &bull; EF Core &bull; jQuery Ajax</small>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <h2 id="page-title">Executive Dashboard</h2>
+                    <p id="page-subtitle" class="muted">Real-time leads, customer accounts, deals pipeline &amp; CRM integration status</p>
+                </div>
+                <div class="topbar-actions">
+                    <button id="btn-refresh-all" class="btn btn-secondary">Refresh</button>
+                    <button id="btn-quick-new-lead" class="btn btn-primary">+ New Lead</button>
+                </div>
+            </header>
+
+            <div id="toast-container" aria-live="polite"></div>
+
+            <!-- DASHBOARD TAB -->
+            <section id="tab-dashboard" class="tab-panel active">
+                <div class="kpi-grid" id="kpi-grid"></div>
+                <div class="dashboard-split">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Lead Funnel Breakdown</h3>
+                        </div>
+                        <div id="lead-breakdown-list" class="breakdown-list"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Deal Pipeline by Stage</h3>
+                        </div>
+                        <div id="deal-breakdown-list" class="breakdown-list"></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Recent Connector Sync Events</h3>
+                        <button class="btn btn-sm btn-secondary" data-jump-tab="connectors">Open Connector Console</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Protocol</th>
+                                    <th>Target System</th>
+                                    <th>Entity</th>
+                                    <th>Status</th>
+                                    <th>External Ref</th>
+                                    <th>Latency</th>
+                                    <th>Timestamp</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashboard-syncs-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- LEADS TAB -->
+            <section id="tab-leads" class="tab-panel">
+                <div class="card toolbar-card">
+                    <div class="filters-row">
+                        <input type="text" id="lead-search" class="input" placeholder="Search name, email, or company..." />
+                        <select id="lead-status-filter" class="input">
+                            <option value="">All Statuses</option>
+                            <option value="New">New</option>
+                            <option value="Contacted">Contacted</option>
+                            <option value="Qualified">Qualified</option>
+                            <option value="Converted">Converted</option>
+                            <option value="Lost">Lost</option>
+                        </select>
+                        <select id="lead-source-filter" class="input">
+                            <option value="">All Sources</option>
+                            <option value="Website">Website</option>
+                            <option value="Referral">Referral</option>
+                            <option value="LinkedIn">LinkedIn</option>
+                            <option value="TradeShow">TradeShow</option>
+                            <option value="Partner">Partner</option>
+                        </select>
+                        <select id="lead-sort" class="input">
+                            <option value="newest">Newest First</option>
+                            <option value="value_desc">Highest Value</option>
+                            <option value="value_asc">Lowest Value</option>
+                            <option value="name">Name (A-Z)</option>
+                        </select>
+                        <button id="btn-open-create-lead" class="btn btn-primary">+ Add Lead</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Lead</th>
+                                    <th>Company &amp; Role</th>
+                                    <th>Source</th>
+                                    <th>Est. Value</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leads-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CUSTOMERS TAB -->
+            <section id="tab-customers" class="tab-panel">
+                <div class="card toolbar-card">
+                    <div class="filters-row">
+                        <input type="text" id="customer-search" class="input" placeholder="Search company, contact, industry..." />
+                        <select id="customer-tier-filter" class="input">
+                            <option value="">All Tiers</option>
+                            <option value="Standard">Standard</option>
+                            <option value="Silver">Silver</option>
+                            <option value="Gold">Gold</option>
+                            <option value="Enterprise">Enterprise</option>
+                        </select>
+                        <button id="btn-open-create-customer" class="btn btn-primary">+ Add Customer</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Company</th>
+                                    <th>Primary Contact</th>
+                                    <th>Industry</th>
+                                    <th>Tier</th>
+                                    <th>Deals</th>
+                                    <th>External CRM ID</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customers-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DEALS TAB -->
+            <section id="tab-deals" class="tab-panel">
+                <div class="card toolbar-card">
+                    <div class="filters-row">
+                        <input type="text" id="deal-search" class="input" placeholder="Search deal title or customer..." />
+                        <select id="deal-stage-filter" class="input">
+                            <option value="">All Stages</option>
+                            <option value="Prospecting">Prospecting</option>
+                            <option value="Qualification">Qualification</option>
+                            <option value="Proposal">Proposal</option>
+                            <option value="Negotiation">Negotiation</option>
+                            <option value="ClosedWon">Closed Won</option>
+                            <option value="ClosedLost">Closed Lost</option>
+                        </select>
+                        <button id="btn-open-create-deal" class="btn btn-primary">+ Add Deal</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Deal Title</th>
+                                    <th>Customer</th>
+                                    <th>Amount</th>
+                                    <th>Probability</th>
+                                    <th>Stage</th>
+                                    <th>Target Close</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="deals-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ACTIVITIES TAB -->
+            <section id="tab-activities" class="tab-panel">
+                <div class="card toolbar-card">
+                    <div class="filters-row">
+                        <select id="activity-type-filter" class="input">
+                            <option value="">All Activity Types</option>
+                            <option value="Call">Call</option>
+                            <option value="Email">Email</option>
+                            <option value="Meeting">Meeting</option>
+                            <option value="Note">Note</option>
+                            <option value="Sync">Sync</option>
+                        </select>
+                        <button id="btn-open-create-activity" class="btn btn-primary">+ Log Activity</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Done</th>
+                                    <th>Type</th>
+                                    <th>Subject</th>
+                                    <th>Linked Record</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="activities-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CONNECTORS TAB -->
+            <section id="tab-connectors" class="tab-panel">
+                <div class="dashboard-split">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Trigger CRM Integration Sync</h3>
+                        </div>
+                        <form id="connector-sync-form" class="form-grid">
+                            <div class="form-group">
+                                <label for="sync-entity-type">Entity Type</label>
+                                <select id="sync-entity-type" class="input">
+                                    <option value="Lead">Lead</option>
+                                    <option value="Customer">Customer</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="sync-entity-id">Select Record</label>
+                                <select id="sync-entity-id" class="input"></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="sync-protocol">Connector Protocol</label>
+                                <select id="sync-protocol" class="input">
+                                    <option value="SOAP">SOAP 1.1 XML Envelope</option>
+                                    <option value="Webhook">Signed JSON Webhook (HMAC-SHA256)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="sync-target-system">Target CRM System</label>
+                                <select id="sync-target-system" class="input">
+                                    <option value="SalesforceConnector">Salesforce CRM Connector</option>
+                                    <option value="OracleCX">Oracle CX / Siebel Connector</option>
+                                    <option value="Dynamics365">Microsoft Dynamics 365</option>
+                                    <option value="CustomWebhook">Custom Webhook Endpoint</option>
+                                </select>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="sync-custom-url">Custom Endpoint URL (Optional — leave blank to use built-in mock receiver)</label>
+                                <input type="url" id="sync-custom-url" class="input" placeholder="https://webhook.site/..." />
+                            </div>
+                            <div class="form-actions full-width">
+                                <button type="submit" class="btn btn-primary">Dispatch Connector Sync</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>Last Payload Inspector</h3>
+                            <span id="inspector-badge" class="badge badge-neutral">Idle</span>
+                        </div>
+                        <div class="payload-box">
+                            <label>Request Payload (SOAP XML / Signed JSON)</label>
+                            <pre id="inspector-request">Trigger a sync to inspect live XML/JSON payloads.</pre>
+                            <label>Response Payload</label>
+                            <pre id="inspector-response">—</pre>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Connector Audit Logs</h3>
+                        <select id="connector-log-filter" class="input input-sm">
+                            <option value="">All Protocols</option>
+                            <option value="SOAP">SOAP</option>
+                            <option value="Webhook">Webhook</option>
+                        </select>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Protocol</th>
+                                    <th>Target System</th>
+                                    <th>Entity</th>
+                                    <th>HTTP</th>
+                                    <th>Status</th>
+                                    <th>External Ref</th>
+                                    <th>Duration</th>
+                                    <th>Payload</th>
+                                </tr>
+                            </thead>
+                            <tbody id="connector-logs-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: LEAD CREATE / EDIT -->
+    <div id="modal-lead" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-lead-title">New Lead</h3>
+                <button class="modal-close" data-close-modal="modal-lead">&times;</button>
+            </div>
+            <form id="form-lead" class="form-grid">
+                <input type="hidden" id="lead-id" />
+                <div class="form-group">
+                    <label for="lead-fullname">Full Name *</label>
+                    <input type="text" id="lead-fullname" class="input" required />
+                </div>
+                <div class="form-group">
+                    <label for="lead-email">Email *</label>
+                    <input type="email" id="lead-email" class="input" required />
+                </div>
+                <div class="form-group">
+                    <label for="lead-company">Company *</label>
+                    <input type="text" id="lead-company" class="input" required />
+                </div>
+                <div class="form-group">
+                    <label for="lead-jobtitle">Job Title</label>
+                    <input type="text" id="lead-jobtitle" class="input" />
+                </div>
+                <div class="form-group">
+                    <label for="lead-phone">Phone</label>
+                    <input type="text" id="lead-phone" class="input" />
+                </div>
+                <div class="form-group">
+                    <label for="lead-value">Estimated Value ($)</label>
+                    <input type="number" id="lead-value" class="input" min="0" step="100" value="15000" />
+                </div>
+                <div class="form-group">
+                    <label for="lead-source">Source</label>
+                    <select id="lead-source" class="input">
+                        <option value="Website">Website</option>
+                        <option value="Referral">Referral</option>
+                        <option value="LinkedIn">LinkedIn</option>
+                        <option value="TradeShow">TradeShow</option>
+                        <option value="Partner">Partner</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="lead-status">Status</label>
+                    <select id="lead-status" class="input">
+                        <option value="New">New</option>
+                        <option value="Contacted">Contacted</option>
+                        <option value="Qualified">Qualified</option>
+                        <option value="Lost">Lost</option>
+                    </select>
+                </div>
+                <div class="form-group full-width">
+                    <label for="lead-notes">Notes</label>
+                    <textarea id="lead-notes" class="input" rows="3"></textarea>
+                </div>
+                <div class="form-actions full-width">
+                    <button type="button" class="btn btn-secondary" data-close-modal="modal-lead">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Lead</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CONVERT LEAD -->
+    <div id="modal-convert" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-card modal-sm">
+            <div class="modal-header">
+                <h3>Convert Lead to Customer</h3>
+                <button class="modal-close" data-close-modal="modal-convert">&times;</button>
+            </div>
+            <form id="form-convert" class="form-grid">
+                <input type="hidden" id="convert-lead-id" />
+                <div class="form-group full-width">
+                    <label for="convert-industry">Industry</label>
+                    <input type="text" id="convert-industry" class="input" placeholder="e.g. SaaS, FinTech, Retail" />
+                </div>
+                <div class="form-group full-width">
+                    <label for="convert-tier">Customer Tier</label>
+                    <select id="convert-tier" class="input">
+                        <option value="Standard">Standard</option>
+                        <option value="Silver">Silver</option>
+                        <option value="Gold">Gold</option>
+                        <option value="Enterprise">Enterprise</option>
+                    </select>
+                </div>
+                <div class="form-group full-width checkbox-row">
+                    <input type="checkbox" id="convert-create-deal" checked />
+                    <label for="convert-create-deal">Create initial Deal opportunity</label>
+                </div>
+                <div class="form-group full-width">
+                    <label for="convert-deal-title">Deal Title</label>
+                    <input type="text" id="convert-deal-title" class="input" />
+                </div>
+                <div class="form-actions full-width">
+                    <button type="button" class="btn btn-secondary" data-close-modal="modal-convert">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Convert Now</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: CUSTOMER CREATE / EDIT -->
+    <div id="modal-customer" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-customer-title">New Customer</h3>
+                <button class="modal-close" data-close-modal="modal-customer">&times;</button>
+            </div>
+            <form id="form-customer" class="form-grid">
+                <input type="hidden" id="customer-id" />
+                <div class="form-group">
+                    <label for="customer-company">Company Name *</label>
+                    <input type="text" id="customer-company" class="input" required />
+                </div>
+                <div class="form-group">
+                    <label for="customer-contact">Primary Contact *</label>
+                    <input type="text" id="customer-contact" class="input" required />
+                </div>
+                <div class="form-group">
+                    <label for="customer-email">Email *</label>
+                    <input type="email" id="customer-email" class="input" required />
+                </div>
+                <div class="form-group">
+                    <label for="customer-phone">Phone</label>
+                    <input type="text" id="customer-phone" class="input" />
+                </div>
+                <div class="form-group">
+                    <label for="customer-industry">Industry</label>
+                    <input type="text" id="customer-industry" class="input" />
+                </div>
+                <div class="form-group">
+                    <label for="customer-tier">Tier</label>
+                    <select id="customer-tier" class="input">
+                        <option value="Standard">Standard</option>
+                        <option value="Silver">Silver</option>
+                        <option value="Gold">Gold</option>
+                        <option value="Enterprise">Enterprise</option>
+                    </select>
+                </div>
+                <div class="form-actions full-width">
+                    <button type="button" class="btn btn-secondary" data-close-modal="modal-customer">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Customer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: DEAL CREATE -->
+    <div id="modal-deal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>New Deal Opportunity</h3>
+                <button class="modal-close" data-close-modal="modal-deal">&times;</button>
+            </div>
+            <form id="form-deal" class="form-grid">
+                <div class="form-group full-width">
+                    <label for="deal-title">Deal Title *</label>
+                    <input type="text" id="deal-title" class="input" required />
+                </div>
+                <div class="form-group">
+                    <label for="deal-customer-id">Customer *</label>
+                    <select id="deal-customer-id" class="input" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="deal-stage">Stage</label>
+                    <select id="deal-stage" class="input">
+                        <option value="Prospecting">Prospecting</option>
+                        <option value="Qualification">Qualification</option>
+                        <option value="Proposal">Proposal</option>
+                        <option value="Negotiation">Negotiation</option>
+                        <option value="ClosedWon">ClosedWon</option>
+                        <option value="ClosedLost">ClosedLost</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="deal-amount">Amount ($)</label>
+                    <input type="number" id="deal-amount" class="input" min="0" step="500" value="25000" />
+                </div>
+                <div class="form-group">
+                    <label for="deal-probability">Probability (%)</label>
+                    <input type="number" id="deal-probability" class="input" min="0" max="100" value="40" />
+                </div>
+                <div class="form-group full-width">
+                    <label for="deal-close-date">Expected Close Date</label>
+                    <input type="date" id="deal-close-date" class="input" />
+                </div>
+                <div class="form-group full-width">
+                    <label for="deal-notes">Notes</label>
+                    <textarea id="deal-notes" class="input" rows="2"></textarea>
+                </div>
+                <div class="form-actions full-width">
+                    <button type="button" class="btn btn-secondary" data-close-modal="modal-deal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Create Deal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: ACTIVITY CREATE -->
+    <div id="modal-activity" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-card modal-sm">
+            <div class="modal-header">
+                <h3>Log Activity</h3>
+                <button class="modal-close" data-close-modal="modal-activity">&times;</button>
+            </div>
+            <form id="form-activity" class="form-grid">
+                <div class="form-group full-width">
+                    <label for="activity-type">Type</label>
+                    <select id="activity-type" class="input">
+                        <option value="Call">Call</option>
+                        <option value="Email">Email</option>
+                        <option value="Meeting">Meeting</option>
+                        <option value="Note">Note</option>
+                    </select>
+                </div>
+                <div class="form-group full-width">
+                    <label for="activity-subject">Subject *</label>
+                    <input type="text" id="activity-subject" class="input" required />
+                </div>
+                <div class="form-group full-width">
+                    <label for="activity-lead-id">Related Lead (optional)</label>
+                    <select id="activity-lead-id" class="input"></select>
+                </div>
+                <div class="form-group full-width">
+                    <label for="activity-customer-id">Related Customer (optional)</label>
+                    <select id="activity-customer-id" class="input"></select>
+                </div>
+                <div class="form-group full-width">
+                    <label for="activity-description">Description</label>
+                    <textarea id="activity-description" class="input" rows="2"></textarea>
+                </div>
+                <div class="form-actions full-width">
+                    <button type="button" class="btn btn-secondary" data-close-modal="modal-activity">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Log Activity</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
